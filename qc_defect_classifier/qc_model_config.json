@@ -1,0 +1,35 @@
+{
+  "defect_names": [
+    "blur",
+    "glare",
+    "shadow",
+    "angle",
+    "cropped",
+    "too_far",
+    "too_close",
+    "low_contrast"
+  ],
+  "per_defect_thresholds": {
+    "blur": 0.604,
+    "glare": 0.042,
+    "shadow": 0.434,
+    "angle": 0.519,
+    "cropped": 0.428,
+    "too_far": 0.022,
+    "too_close": 0.73,
+    "low_contrast": 0.634
+  },
+  "default_threshold": 0.5,
+  "top_k": 3,
+  "img_size": 224,
+  "severity_weights": {
+    "blur": 0.9,
+    "glare": 0.7,
+    "shadow": 0.5,
+    "angle": 0.8,
+    "cropped": 1.0,
+    "too_far": 0.8,
+    "too_close": 0.6,
+    "low_contrast": 0.4
+  }
+}

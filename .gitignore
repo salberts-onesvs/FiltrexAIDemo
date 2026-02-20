@@ -1,0 +1,35 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Large ML model files (use Git LFS or host separately if needed)
+*.h5
+*.keras
+*.tflite
+*.weights.h5
+*.pb
+*.ckpt
+*.ckpt.*
+saved_model/
+
+# Backup files
+*.bak
+
+# Generated results / outputs
+*.csv
+*.png
+
+# Claude Code local settings
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

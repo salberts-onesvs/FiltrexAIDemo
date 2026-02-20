@@ -1,0 +1,34 @@
+{
+  "modelName": "Filtrex Cooler Detector",
+  "modelVersion": "1.0.0",
+  "modelPath": "model.json",
+  "labelsPath": "object-detection-labels.json",
+
+  "input": {
+    "size": [224, 224],
+    "channels": 3,
+    "normalization": "divide255"
+  },
+
+  "outputs": [
+    {
+      "name": "class_output",
+      "type": "classification",
+      "activation": "softmax"
+    },
+    {
+      "name": "bbox_output",
+      "type": "bbox",
+      "format": "XYWH",
+      "activation": "sigmoid"
+    }
+  ],
+
+  "confidenceThreshold": 0.5,
+
+  "display": {
+    "boxColor": "#FF0000",
+    "boxLineWidth": 3,
+    "labelFontSize": 14
+  }
+}

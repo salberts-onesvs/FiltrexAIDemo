@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Filtrex AI — Photo Quality Check</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="tf.min.js"></script>
+    <script src="models.js"></script>
+    <script src="inference.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0f1117;
+            color: #e0e0e0;
+            padding: 20px;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 1.6em;
+            margin-bottom: 4px;
+            color: #fff;
+        }
+
+        .subtitle {
+            color: #667;
+            font-size: 0.9em;
+            margin-bottom: 24px;
+        }
+
+        /* Status bar */
+        .status-bar {
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.9em;
+            background: #1c1e26;
+            border: 1px solid #2a2d35;
+            margin-bottom: 20px;
+        }
+        .status-bar.loading { color: #f0c040; border-color: #554400; background: #1f1d14; }
+        .status-bar.ready   { color: #40c080; border-color: #005530; background: #141f1a; }
+        .status-bar.error   { color: #f06060; border-color: #552222; background: #1f1414; }
+        .status-bar.warn    { color: #e0a040; border-color: #554422; background: #1f1b14; }
+
+        /* Card */
+        .card {
+            background: #181a20;
+            border: 1px solid #2a2d35;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        /* Drop zone */
+        .drop-zone {
+            border: 2px dashed #3a3d45;
+            border-radius: 10px;
+            padding: 48px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            background: #12141a;
+        }
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: #2a8855;
+            background: #141f1a;
+        }
+        .drop-zone-icon {
+            font-size: 2.4em;
+            margin-bottom: 8px;
+            color: #556;
+        }
+        .drop-zone-text {
+            font-size: 0.95em;
+            color: #889;
+        }
+        .drop-zone-text strong {
+            color: #40c080;
+        }
+        .drop-zone input[type="file"] {
+            display: none;
+        }
+
+        /* Preview */
+        #previewImage {
+            max-width: 100%;
+            max-height: 400px;
+            display: none;
+            margin: 16px auto 0;
+            border-radius: 6px;
+            border: 1px solid #333;
+        }
+
+        /* Verdict */
+        #verdictSection {
+            display: none;
+        }
+
+        .verdict-badge {
+            display: inline-block;
+            padding: 10px 28px;
+            border-radius: 8px;
+            font-size: 1.4em;
+            font-weight: 800;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+        .verdict-badge.pass {
+            background: #1a3a28;
+            border: 2px solid #2a8855;
+            color: #40e080;
+        }
+        .verdict-badge.fail {
+            background: #3a1a1a;
+            border: 2px solid #884444;
+            color: #f06060;
+        }
+
+        .verdict-label {
+            font-size: 1.1em;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .verdict-confidence {
+            font-size: 0.9em;
+            color: #889;
+            margin-bottom: 16px;
+        }
+
+        /* Score bar */
+        .score-bar-container {
+            margin-top: 12px;
+        }
+        .score-bar-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8em;
+            color: #667;
+            margin-bottom: 4px;
+        }
+        .score-bar-track {
+            position: relative;
+            height: 20px;
+            background: #1a1c22;
+            border-radius: 4px;
+            overflow: visible;
+        }
+        .score-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.4s ease;
+        }
+        .score-bar-fill.good { background: linear-gradient(90deg, #1a5c3a, #40c080); }
+        .score-bar-fill.bad  { background: linear-gradient(90deg, #c04040, #e06060); }
+
+        .threshold-marker {
+            position: absolute;
+            top: -4px;
+            bottom: -4px;
+            width: 3px;
+            background: #fff;
+            border-radius: 2px;
+            opacity: 0.7;
+        }
+        .threshold-label {
+            position: absolute;
+            top: -20px;
+            font-size: 0.7em;
+            color: #aab;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+
+        /* Explanation */
+        .verdict-explanation {
+            margin-top: 14px;
+            padding: 10px 14px;
+            background: #12141a;
+            border-radius: 6px;
+            font-size: 0.85em;
+            color: #aab;
+            border: 1px solid #222;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            margin-top: 32px;
+            font-size: 0.8em;
+            color: #445;
+        }
+
+        /* Analyzing overlay */
+        .analyzing-overlay {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 17, 23, 0.8);
+            border-radius: 10px;
+            justify-content: center;
+            align-items: center;
+            font-weight: 600;
+            font-size: 1.1em;
+            color: #f0c040;
+        }
+        .analyzing-overlay.active {
+            display: flex;
+        }
+
+        .image-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Filtrex AI &mdash; Photo Quality Check</h1>
+        <p class="subtitle">Production model: Photo Quality Gatekeeper</p>
+
+        <div id="status" class="status-bar loading">Loading model...</div>
+
+        <div class="card">
+            <div class="drop-zone" id="dropZone">
+                <div class="drop-zone-icon">&#128247;</div>
+                <div class="drop-zone-text">
+                    <strong>Drop a photo here</strong> or click to upload
+                </div>
+                <input type="file" id="fileInput" accept="image/*">
+            </div>
+
+            <div class="image-wrapper">
+                <img id="previewImage" src="#" alt="Preview">
+                <div class="analyzing-overlay" id="analyzingOverlay">Analyzing...</div>
+            </div>
+        </div>
+
+        <div class="card" id="verdictSection">
+            <div style="text-align:center;">
+                <div class="verdict-badge" id="verdictBadge">PASS</div>
+            </div>
+            <div class="verdict-label" id="verdictLabel"></div>
+            <div class="verdict-confidence" id="verdictConfidence"></div>
+
+            <div class="score-bar-container">
+                <div class="score-bar-header">
+                    <span>Good Quality</span>
+                    <span>Bad Quality</span>
+                </div>
+                <div class="score-bar-track" id="scoreBarTrack">
+                    <div class="score-bar-fill" id="scoreBarFill"></div>
+                    <div class="threshold-marker" id="thresholdMarker">
+                        <span class="threshold-label" id="thresholdLabel"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="verdict-explanation" id="verdictExplanation"></div>
+        </div>
+
+        <p class="footer">Powered by TensorFlow.js &mdash; Runs entirely in your browser</p>
+    </div>
+
+    <script>
+        const GATEKEEPER_MODEL_ID = 'gatekeeper';
+
+        async function initDemo() {
+            await switchModel(GATEKEEPER_MODEL_ID);
+            setupDropZone();
+        }
+
+        function setupDropZone() {
+            const zone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+
+            zone.addEventListener('click', () => fileInput.click());
+
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('drag-over');
+            });
+
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                const file = e.dataTransfer.files[0];
+                if (file && file.type.startsWith('image/')) {
+                    handleFile(file);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) handleFile(file);
+            });
+        }
+
+        function handleFile(file) {
+            const preview = document.getElementById('previewImage');
+            const overlay = document.getElementById('analyzingOverlay');
+
+            // Reset verdict
+            document.getElementById('verdictSection').style.display = 'none';
+
+            // Show preview
+            const url = URL.createObjectURL(file);
+            preview.src = url;
+            preview.style.display = 'block';
+
+            preview.onload = async () => {
+                if (!model) {
+                    setStatus('Model not loaded yet. Cannot run inference.', 'error');
+                    URL.revokeObjectURL(url);
+                    return;
+                }
+
+                // Show analyzing state
+                overlay.classList.add('active');
+                setStatus('Analyzing image...', 'loading');
+
+                try {
+                    const output = await runInference(preview);
+                    const interpreted = interpretResults(output, preview.naturalWidth, preview.naturalHeight);
+                    renderVerdict(interpreted, output);
+                    setStatus('Analysis complete — ' + output.inferenceMs.toFixed(0) + 'ms', 'ready');
+                } catch (err) {
+                    setStatus('Inference error: ' + err.message, 'error');
+                    console.error(err);
+                } finally {
+                    overlay.classList.remove('active');
+                    URL.revokeObjectURL(url);
+                }
+            };
+        }
+
+        function renderVerdict(interpreted, output) {
+            const cls = interpreted.classification;
+            if (!cls) return;
+
+            const section = document.getElementById('verdictSection');
+            const badge = document.getElementById('verdictBadge');
+            const label = document.getElementById('verdictLabel');
+            const confidence = document.getElementById('verdictConfidence');
+            const barFill = document.getElementById('scoreBarFill');
+            const marker = document.getElementById('thresholdMarker');
+            const markerLabel = document.getElementById('thresholdLabel');
+            const explanation = document.getElementById('verdictExplanation');
+
+            // Get the raw P(bad) score from allScores
+            const badScore = cls.allScores.find(s => s.className === 'bad');
+            const rawPBad = badScore ? badScore.score : 0;
+            const threshold = appConfig.confidenceThreshold || 0.3;
+            const isBad = rawPBad >= threshold;
+
+            // Badge
+            badge.textContent = isBad ? 'FAIL' : 'PASS';
+            badge.className = 'verdict-badge ' + (isBad ? 'fail' : 'pass');
+
+            // Label
+            label.textContent = isBad ? 'Bad Quality' : 'Good Quality';
+            label.style.color = isBad ? '#f06060' : '#40e080';
+
+            // Confidence
+            confidence.textContent = 'Raw score: ' + (rawPBad * 100).toFixed(1) + '% — Threshold: ' + (threshold * 100).toFixed(0) + '%';
+
+            // Score bar
+            const barPct = Math.max(1, rawPBad * 100);
+            barFill.style.width = barPct + '%';
+            barFill.className = 'score-bar-fill ' + (isBad ? 'bad' : 'good');
+
+            // Threshold marker
+            marker.style.left = (threshold * 100) + '%';
+            markerLabel.textContent = 'Threshold ' + (threshold * 100).toFixed(0) + '%';
+
+            // Explanation
+            if (isBad) {
+                explanation.textContent =
+                    'This image scored ' + rawPBad.toFixed(3) +
+                    ' (at or above the ' + threshold.toFixed(2) +
+                    ' threshold). It is flagged as bad quality and may be blurry, dark, or unclear.';
+            } else {
+                explanation.textContent =
+                    'This image scored ' + rawPBad.toFixed(3) +
+                    ' (below the ' + threshold.toFixed(2) +
+                    ' threshold). It is considered good quality for upload.';
+            }
+
+            section.style.display = 'block';
+        }
+
+        window.onload = initDemo;
+    </script>
+</body>
+</html>
